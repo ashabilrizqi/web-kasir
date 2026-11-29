@@ -45,8 +45,8 @@ web-kasir/
 
 ### 2. Setup Database
 ```bash
-createdb db_kasir
-psql -d db_kasir -f schema.sql
+createdb -U postgres db_kasir
+psql -U postgres -d db_kasir -f schema.sql
 ```
 
 ### 3. Konfigurasi Environment
