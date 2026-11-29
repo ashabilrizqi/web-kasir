@@ -2,20 +2,27 @@ const express = require('express');
 const path = require('node:path');
 const pool = require('./db');
 
+// Siapkan aplikasi Express dan baca konfigurasi dari environment.
 const app = express();
 const port = Number(process.env.PORT || 3000);
 const isDevelopment = process.env.NODE_ENV === 'development';
 
+// EJS merender halaman, sedangkan urlencoded membaca data dari form HTML.
 app.set('view engine', 'ejs');
 app.use(express.urlencoded({ extended: true }));
 if (isDevelopment) {
+  // Sisipkan client LiveReload hanya saat pengembangan.
   app.use(require('connect-livereload')({ hostname: 'localhost' }));
 }
 
+// Error khusus untuk kondisi checkout yang memang bisa dijelaskan ke kasir,
+// misalnya stok kurang atau produk sudah tidak tersedia.
 class CheckoutError extends Error { }
 
+// Batas nominal dalam satuan sen yang sesuai dengan batas kolom database.
 const MAX_AMOUNT_CENTS = 999999999999;
 
+// Ubah ID produk dari form menjadi angka aman; null berarti formatnya tidak valid.
 function parseProductId(value) {
   if (!/^[1-9]\d*$/.test(value)) {
     return null;
@@ -25,6 +32,7 @@ function parseProductId(value) {
   return Number.isSafeInteger(id) ? id : null;
 }
 
+// Validasi input rupiah bulat lalu ubah ke sen agar hitungan tidak memakai pecahan float.
 function parseAmountToCents(value) {
   if (typeof value !== 'string') {
     return null;
@@ -38,14 +46,17 @@ function parseAmountToCents(value) {
   return Number(amount) * 100;
 }
 
+// Ubah nilai sen menjadi string nominal desimal untuk disimpan ke NUMERIC di PostgreSQL.
 function centsToAmount(cents) {
   return `${Math.floor(cents / 100)}.${String(cents % 100).padStart(2, '0')}`;
 }
 
+// Buat nominal sen mudah dibaca pada pesan yang ditampilkan kepada pengguna.
 function formatRupiah(cents) {
   return `Rp ${(cents / 100).toLocaleString('id-ID', { maximumFractionDigits: 0 })}`;
 }
 
+// Periksa isi keranjang dari form dan normalisasi menjadi daftar ID serta jumlah.
 function parseCart(body) {
   const quantities = body.jumlah;
   const items = [];
@@ -76,6 +87,7 @@ function parseCart(body) {
   return { items, error: null };
 }
 
+// Ambil produk terbaru lalu render halaman kasir, termasuk error atau notifikasi sukses.
 async function renderCashier(res, {
   status = 200,
   errors = [],
@@ -96,6 +108,7 @@ async function renderCashier(res, {
   });
 }
 
+// Validasi nama, harga, dan stok sebelum produk disimpan atau diperbarui.
 function validateProduct(body) {
   const nama = typeof body.nama === 'string' ? body.nama.trim() : '';
   const hargaInput = typeof body.harga === 'string' ? body.harga.trim() : '';
@@ -120,6 +133,7 @@ function validateProduct(body) {
   };
 }
 
+// Tampilkan halaman kasir; query transaksi=berhasil dipakai setelah checkout sukses.
 app.get('/', async (req, res) => {
   try {
     await renderCashier(res, { success: req.query.transaksi === 'berhasil' });
@@ -129,7 +143,9 @@ app.get('/', async (req, res) => {
   }
 });
 
+// Proses checkout sebagai satu transaksi database agar stok dan catatan penjualan konsisten.
 app.post('/transaksi', async (req, res) => {
+  // Validasi bentuk keranjang dan uang bayar sebelum membuka transaksi database.
   const cart = parseCart(req.body);
   const bayar = typeof req.body.bayar === 'string' ? req.body.bayar.trim() : '';
   const bayarCents = parseAmountToCents(bayar);
@@ -141,6 +157,8 @@ app.post('/transaksi', async (req, res) => {
   if (bayarCents === null) {
     errors.push('Uang bayar harus berupa bilangan bulat rupiah tanpa angka desimal.');
   }
+
+  // Jika input form tidak valid, tampilkan ulang form beserta data yang sudah dimasukkan.
   if (errors.length > 0) {
     try {
       return await renderCashier(res, {
@@ -167,6 +185,8 @@ app.post('/transaksi', async (req, res) => {
 
     let totalCents = 0;
     const items = [];
+    // Kunci baris produk menurut urutan ID agar stok tidak berubah di tengah checkout
+    // dan beberapa checkout bersamaan lebih kecil kemungkinannya saling mengunci.
     for (const item of cart.items.sort((a, b) => a.id - b.id)) {
       const { rows } = await client.query(
         'SELECT id, nama, harga, stok FROM produk WHERE id = $1 FOR UPDATE',
@@ -183,6 +203,7 @@ app.post('/transaksi', async (req, res) => {
 
       const priceCents = parseAmountToCents(product.harga);
       const subtotalCents = priceCents * item.quantity;
+      // Tolak nilai di luar batas nominal sebelum dihitung atau disimpan ke database.
       if (priceCents === null || !Number.isSafeInteger(subtotalCents) ||
         subtotalCents > MAX_AMOUNT_CENTS || totalCents + subtotalCents > MAX_AMOUNT_CENTS) {
         throw new Error('Total transaksi berada di luar batas nominal yang didukung.');
@@ -192,6 +213,7 @@ app.post('/transaksi', async (req, res) => {
       items.push({ ...item, product, priceCents, subtotalCents });
     }
 
+    // Setelah semua harga terbaru dan stok diverifikasi, pastikan uang cukup.
     if (bayarCents < totalCents) {
       throw new CheckoutError(
         `Uang bayar kurang. Total belanja ${formatRupiah(totalCents)}`
@@ -205,6 +227,7 @@ app.post('/transaksi', async (req, res) => {
     );
     transactionId = transaction.rows[0].id;
 
+    // Simpan snapshot nama/harga tiap barang dan kurangi stok dalam transaksi yang sama.
     for (const item of items) {
       await client.query(
         `INSERT INTO detail_transaksi
@@ -228,12 +251,14 @@ app.post('/transaksi', async (req, res) => {
       }
     }
 
+    // Perubahan baru dianggap berhasil setelah seluruh header, detail, dan stok tersimpan.
     await client.query('COMMIT');
     transactionStarted = false;
   } catch (error) {
     checkoutFailure = error;
     if (transactionStarted) {
       try {
+        // Batalkan seluruh perubahan jika salah satu langkah checkout gagal.
         await client.query('ROLLBACK');
         transactionStarted = false;
       } catch (rollbackError) {
@@ -242,9 +267,11 @@ app.post('/transaksi', async (req, res) => {
       }
     }
   } finally {
+    // Koneksi selalu dikembalikan ke pool, baik checkout berhasil maupun gagal.
     client?.release();
   }
 
+  // Kesalahan bisnis ditampilkan di kasir; kesalahan tak terduga dicatat sebagai server error.
   if (checkoutFailure instanceof CheckoutError) {
     try {
       return await renderCashier(res, {
@@ -267,6 +294,7 @@ app.post('/transaksi', async (req, res) => {
   res.redirect('/?transaksi=berhasil');
 });
 
+// Ambil transaksi dan detailnya, lalu kelompokkan setiap item ke transaksi yang benar.
 app.get('/riwayat', async (req, res) => {
   try {
     const transactions = await pool.query(
@@ -279,6 +307,7 @@ app.get('/riwayat', async (req, res) => {
     );
     const detailsByTransaction = new Map();
     for (const item of details.rows) {
+      // Map menghindari pencarian berulang saat merakit daftar detail per transaksi.
       const items = detailsByTransaction.get(item.transaksi_id) || [];
       items.push(item);
       detailsByTransaction.set(item.transaksi_id, items);
@@ -297,6 +326,7 @@ app.get('/riwayat', async (req, res) => {
   }
 });
 
+// Helper untuk menampilkan daftar produk dengan status HTTP atau notifikasi tertentu.
 async function renderProductList(res, { status = 200, notice = null } = {}) {
   const { rows } = await pool.query(
     'SELECT id, nama, harga, stok FROM produk ORDER BY id'
@@ -304,6 +334,7 @@ async function renderProductList(res, { status = 200, notice = null } = {}) {
   return res.status(status).render('produk/index', { produk: rows, notice });
 }
 
+// Tampilkan semua produk dan pesan jika pengguna baru saja menghapus produk.
 app.get('/produk', async (req, res) => {
   try {
     const notice = req.query.hapus === '1'
@@ -316,6 +347,7 @@ app.get('/produk', async (req, res) => {
   }
 });
 
+// Tampilkan form produk kosong untuk proses tambah.
 app.get('/produk/tambah', (req, res) => {
   res.render('produk/form', {
     title: 'Tambah Produk',
@@ -326,6 +358,7 @@ app.get('/produk/tambah', (req, res) => {
   });
 });
 
+// Validasi form lalu simpan produk baru.
 app.post('/produk', async (req, res) => {
   const { errors, product } = validateProduct(req.body);
   if (errors.length > 0) {
@@ -350,6 +383,7 @@ app.post('/produk', async (req, res) => {
   }
 });
 
+// Cari produk berdasarkan ID dan isi form untuk proses ubah.
 app.get('/produk/:id/edit', async (req, res) => {
   const id = parseProductId(req.params.id);
   if (id === null) {
@@ -378,6 +412,7 @@ app.get('/produk/:id/edit', async (req, res) => {
   }
 });
 
+// Validasi perubahan lalu perbarui produk yang sesuai.
 app.post('/produk/:id', async (req, res) => {
   const id = parseProductId(req.params.id);
   if (id === null) {
@@ -411,6 +446,7 @@ app.post('/produk/:id', async (req, res) => {
   }
 });
 
+// Hapus produk; detail transaksi tetap tersimpan melalui aturan foreign key database.
 app.post('/produk/:id/hapus', async (req, res) => {
   const id = parseProductId(req.params.id);
   if (id === null) {
@@ -430,6 +466,7 @@ app.post('/produk/:id/hapus', async (req, res) => {
   }
 });
 
+// Pastikan database bisa diakses, siapkan LiveReload saat development, lalu jalankan HTTP server.
 async function start() {
   await pool.query('SELECT 1');
   if (isDevelopment) {
@@ -442,6 +479,7 @@ async function start() {
   });
 }
 
+// Gagal saat startup harus terlihat di log dan menandai proses sebagai gagal.
 start().catch(async (error) => {
   console.error('Gagal memulai aplikasi atau menghubungkan ke PostgreSQL:', error);
   await pool.end();
