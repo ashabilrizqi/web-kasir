@@ -227,7 +227,7 @@ app.post('/transaksi', async (req, res) => {
     );
     transactionId = transaction.rows[0].id;
 
-    // Simpan snapshot nama/harga tiap barang dan kurangi stok dalam transaksi yang sama.
+    // Simpan detail penjualan, kurangi stok, dan catat riwayat dalam transaksi yang sama.
     for (const item of items) {
       await client.query(
         `INSERT INTO detail_transaksi
@@ -243,15 +243,28 @@ app.post('/transaksi', async (req, res) => {
         ]
       );
       const update = await client.query(
-        'UPDATE produk SET stok = stok - $1 WHERE id = $2 AND stok >= $1',
+        'UPDATE produk SET stok = stok - $1 WHERE id = $2 AND stok >= $1 RETURNING stok',
         [item.quantity, item.product.id]
       );
       if (update.rowCount !== 1) {
         throw new CheckoutError(`Stok ${item.product.nama} berubah. Silakan coba lagi.`);
       }
+
+      await client.query(
+        `INSERT INTO riwayat_stok
+          (produk_id, nama_produk, jenis, stok_awal, jumlah, stok_akhir)
+         VALUES ($1, $2, 'PENJUALAN', $3, $4, $5)`,
+        [
+          item.product.id,
+          item.product.nama,
+          item.product.stok,
+          item.quantity,
+          update.rows[0].stok,
+        ]
+      );
     }
 
-    // Perubahan baru dianggap berhasil setelah seluruh header, detail, dan stok tersimpan.
+    // Perubahan baru berhasil setelah transaksi, detail, stok, dan riwayat tersimpan.
     await client.query('COMMIT');
     transactionStarted = false;
   } catch (error) {
@@ -326,6 +339,25 @@ app.get('/riwayat', async (req, res) => {
   }
 });
 
+// Tampilkan daftar perubahan stok terbaru.
+app.get('/riwayat-stok', async (req, res) => {
+  try {
+    const { rows } = await pool.query(
+      `SELECT nama_produk, jenis, stok_awal, jumlah, stok_akhir, tanggal
+       FROM riwayat_stok
+       ORDER BY tanggal DESC, id DESC`
+    );
+
+    res.render('riwayat-stok', {
+      title: 'Riwayat Stok',
+      riwayat: rows,
+    });
+  } catch (error) {
+    console.error('Gagal mengambil riwayat stok:', error);
+    res.status(500).send('Terjadi kesalahan saat mengambil riwayat stok.');
+  }
+});
+
 // Helper untuk menampilkan daftar produk dengan status HTTP atau notifikasi tertentu.
 async function renderProductList(res, { status = 200, notice = null } = {}) {
   const { rows } = await pool.query(
@@ -371,15 +403,44 @@ app.post('/produk', async (req, res) => {
     });
   }
 
+  let client;
+  let transactionStarted = false;
+
   try {
-    await pool.query(
-      'INSERT INTO produk (nama, harga, stok) VALUES ($1, $2, $3)',
+    client = await pool.connect();
+    await client.query('BEGIN');
+    transactionStarted = true;
+
+    const result = await client.query(
+      'INSERT INTO produk (nama, harga, stok) VALUES ($1, $2, $3) RETURNING id',
       [product.nama, product.harga, product.stok]
     );
+
+    const stokAwal = Number(product.stok);
+    if (stokAwal > 0) {
+      await client.query(
+        `INSERT INTO riwayat_stok
+          (produk_id, nama_produk, jenis, stok_awal, jumlah, stok_akhir)
+         VALUES ($1, $2, 'STOK_AWAL', 0, $3, $3)`,
+        [result.rows[0].id, product.nama, stokAwal]
+      );
+    }
+
+    await client.query('COMMIT');
+    transactionStarted = false;
     res.redirect('/produk');
   } catch (error) {
+    if (transactionStarted) {
+      try {
+        await client.query('ROLLBACK');
+      } catch (rollbackError) {
+        console.error('Gagal membatalkan penyimpanan produk:', rollbackError);
+      }
+    }
     console.error('Gagal menyimpan produk:', error);
     res.status(500).send('Terjadi kesalahan saat menyimpan produk.');
+  } finally {
+    client?.release();
   }
 });
 
@@ -430,19 +491,63 @@ app.post('/produk/:id', async (req, res) => {
     });
   }
 
+  let client;
+  let transactionStarted = false;
+
   try {
-    const result = await pool.query(
-      'UPDATE produk SET nama = $1, harga = $2, stok = $3 WHERE id = $4',
-      [product.nama, product.harga, product.stok, id]
+    client = await pool.connect();
+    await client.query('BEGIN');
+    transactionStarted = true;
+
+    const currentResult = await client.query(
+      'SELECT stok FROM produk WHERE id = $1 FOR UPDATE',
+      [id]
     );
-    if (result.rowCount === 0) {
+    if (currentResult.rows.length === 0) {
+      await client.query('ROLLBACK');
+      transactionStarted = false;
       return res.status(404).send('Produk tidak ditemukan.');
     }
 
+    const stokAwal = currentResult.rows[0].stok;
+    const stokBaru = Number(product.stok);
+    await client.query(
+      'UPDATE produk SET nama = $1, harga = $2, stok = $3 WHERE id = $4',
+      [product.nama, product.harga, stokBaru, id]
+    );
+
+    if (stokAwal !== stokBaru) {
+      const stokBertambah = stokBaru > stokAwal;
+      await client.query(
+        `INSERT INTO riwayat_stok
+          (produk_id, nama_produk, jenis, stok_awal, jumlah, stok_akhir)
+         VALUES ($1, $2, $3, $4, $5, $6)`,
+        [
+          id,
+          product.nama,
+          stokBertambah ? 'STOK_MASUK' : 'PENYESUAIAN',
+          stokAwal,
+          Math.abs(stokBaru - stokAwal),
+          stokBaru,
+        ]
+      );
+    }
+
+    await client.query('COMMIT');
+    transactionStarted = false;
     res.redirect('/produk');
   } catch (error) {
+    if (transactionStarted) {
+      try {
+        await client.query('ROLLBACK');
+      } catch (rollbackError) {
+        console.error('Gagal membatalkan perubahan produk:', rollbackError);
+      }
+    }
     console.error('Gagal mengubah produk:', error);
     res.status(500).send('Terjadi kesalahan saat mengubah produk.');
+  } finally {
+    client?.release();
   }
 });
 
