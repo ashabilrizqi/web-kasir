@@ -1,0 +1,242 @@
+const express = require('express');
+const pool = require('../db');
+const parseProductId = require('../utils/parseProductId');
+
+const router = express.Router();
+
+class CheckoutError extends Error { }
+
+const MAX_AMOUNT_CENTS = 999999999999;
+
+function parseAmountToCents(value) {
+  if (typeof value !== 'string') {
+    return null;
+  }
+
+  const amount = value.trim();
+  if (!/^\d{1,10}$/.test(amount)) {
+    return null;
+  }
+
+  return Number(amount) * 100;
+}
+
+function centsToAmount(cents) {
+  return `${Math.floor(cents / 100)}.${String(cents % 100).padStart(2, '0')}`;
+}
+
+function formatRupiah(cents) {
+  return `Rp ${(cents / 100).toLocaleString('id-ID', { maximumFractionDigits: 0 })}`;
+}
+
+function parseCart(body) {
+  const quantities = body.jumlah;
+  const items = [];
+
+  if (!quantities || typeof quantities !== 'object' || Array.isArray(quantities)) {
+    return { items, error: 'Pilih setidaknya satu produk.' };
+  }
+
+  for (const [rawId, rawQuantity] of Object.entries(quantities)) {
+    const id = rawId.startsWith('p') ? parseProductId(rawId.slice(1)) : null;
+    if (id === null || typeof rawQuantity !== 'string' || !/^\d+$/.test(rawQuantity)) {
+      return { items: [], error: 'Data produk atau jumlah tidak valid.' };
+    }
+
+    const quantity = Number(rawQuantity);
+    if (!Number.isSafeInteger(quantity) || quantity > 2147483647) {
+      return { items: [], error: 'Jumlah beli harus berupa bilangan bulat yang valid.' };
+    }
+    if (quantity > 0) {
+      items.push({ id, quantity });
+    }
+  }
+
+  if (items.length === 0) {
+    return { items, error: 'Pilih setidaknya satu produk dengan jumlah lebih dari nol.' };
+  }
+
+  return { items, error: null };
+}
+
+async function renderCashier(res, {
+  status = 200,
+  errors = [],
+  quantities = {},
+  bayar = '',
+  success = false,
+} = {}) {
+  const { rows } = await pool.query(
+    'SELECT id, nama, harga, stok FROM produk ORDER BY nama, id'
+  );
+  return res.status(status).render('kasir', {
+    title: 'Kasir',
+    produk: rows,
+    errors,
+    quantities,
+    bayar,
+    success,
+  });
+}
+
+router.get('/', async (req, res) => {
+  try {
+    await renderCashier(res, { success: req.query.transaksi === 'berhasil' });
+  } catch (error) {
+    console.error('Gagal mengambil produk untuk halaman kasir:', error);
+    res.status(500).send('Terjadi kesalahan saat membuka halaman kasir.');
+  }
+});
+
+router.post('/transaksi', async (req, res) => {
+  const cart = parseCart(req.body);
+  const bayar = typeof req.body.bayar === 'string' ? req.body.bayar.trim() : '';
+  const bayarCents = parseAmountToCents(bayar);
+  const errors = [];
+
+  if (cart.error) {
+    errors.push(cart.error);
+  }
+  if (bayarCents === null) {
+    errors.push('Uang bayar harus berupa bilangan bulat rupiah tanpa angka desimal.');
+  }
+
+  if (errors.length > 0) {
+    try {
+      return await renderCashier(res, {
+        status: 400,
+        errors,
+        quantities: req.body.jumlah || {},
+        bayar,
+      });
+    } catch (error) {
+      console.error('Gagal menampilkan ulang halaman kasir:', error);
+      return res.status(500).send('Terjadi kesalahan saat menampilkan halaman kasir.');
+    }
+  }
+
+  let client;
+  let transactionStarted = false;
+  let checkoutFailure;
+
+  try {
+    client = await pool.connect();
+    await client.query('BEGIN');
+    transactionStarted = true;
+
+    let totalCents = 0;
+    const items = [];
+    for (const item of cart.items.sort((a, b) => a.id - b.id)) {
+      const { rows } = await client.query(
+        'SELECT id, nama, harga, stok FROM produk WHERE id = $1 FOR UPDATE',
+        [item.id]
+      );
+      if (rows.length === 0) {
+        throw new CheckoutError('Salah satu produk sudah tidak tersedia. Periksa kembali keranjang.');
+      }
+
+      const product = rows[0];
+      if (item.quantity > product.stok) {
+        throw new CheckoutError(`Stok ${product.nama} tidak mencukupi. Stok tersedia: ${product.stok}.`);
+      }
+
+      const priceCents = parseAmountToCents(product.harga);
+      const subtotalCents = priceCents * item.quantity;
+      if (priceCents === null || !Number.isSafeInteger(subtotalCents) ||
+        subtotalCents > MAX_AMOUNT_CENTS || totalCents + subtotalCents > MAX_AMOUNT_CENTS) {
+        throw new Error('Total transaksi berada di luar batas nominal yang didukung.');
+      }
+
+      totalCents += subtotalCents;
+      items.push({ ...item, product, priceCents, subtotalCents });
+    }
+
+    if (bayarCents < totalCents) {
+      throw new CheckoutError(
+        `Uang bayar kurang. Total belanja ${formatRupiah(totalCents)}`
+      );
+    }
+
+    const kembalianCents = bayarCents - totalCents;
+    const transaction = await client.query(
+      'INSERT INTO transaksi (total, bayar, kembalian) VALUES ($1, $2, $3) RETURNING id',
+      [centsToAmount(totalCents), centsToAmount(bayarCents), centsToAmount(kembalianCents)]
+    );
+    const transactionId = transaction.rows[0].id;
+
+    for (const item of items) {
+      await client.query(
+        `INSERT INTO detail_transaksi
+          (transaksi_id, produk_id, nama_produk, jumlah, harga_satuan, subtotal)
+         VALUES ($1, $2, $3, $4, $5, $6)`,
+        [
+          transactionId,
+          item.product.id,
+          item.product.nama,
+          item.quantity,
+          centsToAmount(item.priceCents),
+          centsToAmount(item.subtotalCents),
+        ]
+      );
+      const update = await client.query(
+        'UPDATE produk SET stok = stok - $1 WHERE id = $2 AND stok >= $1 RETURNING stok',
+        [item.quantity, item.product.id]
+      );
+      if (update.rowCount !== 1) {
+        throw new CheckoutError(`Stok ${item.product.nama} berubah. Silakan coba lagi.`);
+      }
+
+      await client.query(
+        `INSERT INTO riwayat_stok
+          (produk_id, nama_produk, jenis, stok_awal, jumlah, stok_akhir)
+         VALUES ($1, $2, 'PENJUALAN', $3, $4, $5)`,
+        [
+          item.product.id,
+          item.product.nama,
+          item.product.stok,
+          item.quantity,
+          update.rows[0].stok,
+        ]
+      );
+    }
+
+    await client.query('COMMIT');
+    transactionStarted = false;
+  } catch (error) {
+    checkoutFailure = error;
+    if (transactionStarted) {
+      try {
+        await client.query('ROLLBACK');
+        transactionStarted = false;
+      } catch (rollbackError) {
+        console.error('Gagal membatalkan transaksi database:', rollbackError);
+        checkoutFailure = rollbackError;
+      }
+    }
+  } finally {
+    client?.release();
+  }
+
+  if (checkoutFailure instanceof CheckoutError) {
+    try {
+      return await renderCashier(res, {
+        status: 409,
+        errors: [checkoutFailure.message],
+        quantities: req.body.jumlah || {},
+        bayar,
+      });
+    } catch (error) {
+      console.error('Gagal menampilkan pesan checkout:', error);
+      return res.status(500).send('Transaksi dibatalkan, tetapi halaman kasir gagal ditampilkan.');
+    }
+  }
+
+  if (checkoutFailure) {
+    console.error('Gagal memproses transaksi:', checkoutFailure);
+    return res.status(500).send('Terjadi kesalahan saat memproses transaksi.');
+  }
+
+  res.redirect('/?transaksi=berhasil');
+});
+
+module.exports = router;

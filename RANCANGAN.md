@@ -9,7 +9,7 @@ Dokumen rancangan gabungan untuk tugas Basis Data dan Pemrograman Web. Aplikasi 
 3. **Riwayat Transaksi:** lihat daftar seluruh transaksi beserta detail itemnya.
 4. **Riwayat Stok:** lihat jenis perubahan, stok sebelum, jumlah yang berubah, dan stok sesudah.
 
-> **Catatan status:** Bagian riwayat stok ini masih berupa rancangan dan belum diterapkan di kode.
+> **Catatan status:** Fitur riwayat stok sudah diterapkan. Struktur database dan halaman riwayat tersedia di aplikasi.
 
 ## 2. Stack Teknologi
 
@@ -23,9 +23,8 @@ Dokumen rancangan gabungan untuk tugas Basis Data dan Pemrograman Web. Aplikasi 
 | Driver DB | pg (node-postgres) | Koneksi dan query SQL |
 | Env | dotenv | Konfigurasi `DATABASE_URL` dan `PORT` |
 | Dev server | Nodemon | Restart otomatis server saat file JavaScript berubah |
-| Browser reload | LiveReload | Memuat ulang browser otomatis saat template EJS berubah |
 
-Nodemon dan LiveReload aktif selama pengembangan (`npm run dev`), bukan di produksi. Nodemon me-restart server saat file JavaScript berubah. LiveReload memantau template EJS di folder `views` dan meminta browser memuat ulang halaman saat template disimpan.
+Nodemon aktif selama pengembangan (`npm run dev`) dan me-restart server saat file JavaScript berubah.
 
 ## 3. Arsitektur MVC / SSR
 
@@ -51,7 +50,7 @@ PostgreSQL (Data Tier)
 
 - **Model:** query SQL (`SELECT`, `INSERT`, `UPDATE`, `DELETE`) untuk mengakses data di PostgreSQL.
 - **View:** template EJS di folder `views` yang dirender oleh server menjadi HTML.
-- **Controller:** route dan fungsi logika di `server.js` yang menerima request, memanggil database, lalu memilih view yang akan dirender.
+- **Controller:** route fitur di folder `routes/` menerima request, memanggil database, lalu memilih view yang akan dirender.
 
 Dengan SSR, EJS menerima data dari Express lalu menghasilkan halaman HTML sebelum dikirim ke browser. Interaksi keranjang sederhana dapat ditangani form HTML atau JavaScript terbatas di browser.
 
@@ -103,7 +102,7 @@ Data master produk tersimpan di `produk`, sedangkan item belanja disimpan di `de
 
 ### Schema PostgreSQL (`schema.sql`)
 
-File `schema.sql` saat ini membuat tiga tabel beserta constraint dan relasinya. Rancangan tabel `riwayat_stok` berikut belum ditambahkan ke file tersebut. File schema **tidak mengisi data contoh**; produk ditambahkan melalui halaman CRUD produk setelah aplikasi dijalankan. Menghapus produk secara permanen tidak menghapus detail transaksi karena nama produk dan harga disimpan sebagai snapshot.
+File `schema.sql` membuat empat tabel beserta constraint dan relasinya. File schema **tidak mengisi data contoh**; produk ditambahkan melalui halaman CRUD produk setelah aplikasi dijalankan. Menghapus produk secara permanen tidak menghapus detail transaksi karena nama produk dan harga disimpan sebagai snapshot.
 
 ```sql
 -- 1. Tabel Produk
@@ -140,7 +139,7 @@ CREATE TABLE IF NOT EXISTS detail_transaksi (
 Setiap perubahan stok menambahkan satu baris ke `riwayat_stok`. `jenis` menjelaskan penyebab perubahan: `STOK_AWAL`, `PENJUALAN`, `STOK_MASUK`, atau `PENYESUAIAN`. `stok_awal` adalah stok sebelum perubahan, `jumlah` adalah banyak stok yang berubah, dan `stok_akhir` adalah stok sesudah perubahan. Tidak perlu kolom keterangan karena jenis sudah menjelaskan perubahan.
 
 ```sql
--- Rancangan berikut belum diterapkan ke schema.sql.
+-- Tabel ini dibuat oleh schema.sql.
 CREATE TABLE IF NOT EXISTS riwayat_stok (
     id          SERIAL PRIMARY KEY,
     produk_id   INT REFERENCES produk(id) ON DELETE SET NULL,
@@ -303,7 +302,7 @@ Urutan validasi dan penulisan transaksi:
 
 Menghapus produk, termasuk produk yang pernah terjual, tidak menghapus transaksi atau detail itemnya. Form HTML hanya mendukung GET dan POST, jadi ubah dan hapus memakai POST dengan URL berbeda (tidak perlu `method-override`).
 
-Route `/riwayat-stok` dan view `riwayat-stok.ejs` adalah rancangan fitur dan belum tersedia di aplikasi. Setelah diterapkan, stok awal produk dan setiap perubahan stok melalui produk atau checkout dicatat dalam `riwayat_stok`.
+Route `/riwayat-stok` dan view `riwayat-stok.ejs` menampilkan catatan perubahan stok. Stok awal produk dan setiap perubahan stok melalui produk atau checkout dicatat dalam `riwayat_stok`.
 
 Untuk database lama, `schema.sql` saja tidak mengubah tabel yang sudah ada. Tabel `riwayat_stok` perlu dibuat sebelum fitur ini digunakan. Riwayat perubahan sebelum tabel dibuat tidak dapat diketahui kembali.
 
@@ -311,9 +310,15 @@ Untuk database lama, `schema.sql` saja tidak mengubah tabel yang sudah ada. Tabe
 
 ```text
 web-kasir/
-├── server.js              # Express, route, dan logika MVC
+├── server.js              # Konfigurasi Express dan pemasangan route
 ├── db.js                  # Konfigurasi pool PostgreSQL
 ├── schema.sql             # Membuat tabel dan constraint; tidak mengisi data
+├── routes/
+│   ├── kasir.js            # Halaman kasir dan proses checkout
+│   ├── produk.js           # CRUD produk dan pencatatan perubahan stok
+│   └── riwayat.js          # Riwayat transaksi dan stok
+├── utils/
+│   └── parseProductId.js   # Validasi ID produk
 ├── .env                   # Konfigurasi lokal DATABASE_URL dan PORT (jangan dibagikan)
 ├── .env.example           # Contoh konfigurasi yang aman untuk disalin
 ├── .gitignore             # Mengabaikan .env dan node_modules dari Git
@@ -325,7 +330,7 @@ web-kasir/
     │   └── footer.ejs
     ├── kasir.ejs
     ├── riwayat.ejs
-    ├── riwayat-stok.ejs   # Rancangan: halaman riwayat stok
+    ├── riwayat-stok.ejs   # Halaman riwayat stok
     └── produk/
         ├── index.ejs
         └── form.ejs
@@ -361,19 +366,19 @@ psql -d db_kasir -f schema.sql
 # 3. Siapkan konfigurasi lokal (edit .env untuk username/password PostgreSQL)
 cp .env.example .env
 
-# 4. Install semua dependensi proyek, termasuk Nodemon dan LiveReload
+# 4. Install semua dependensi proyek
 npm install
 
-# 5. Jalankan dengan restart server dan refresh browser saat development
+# 5. Jalankan dengan restart server otomatis saat development
 npm run dev
 
-# Atau jalankan server biasa tanpa fitur development
+# Atau jalankan server biasa
 npm start
 ```
 
 Aplikasi dapat diakses di `http://localhost:3000`.
 
-`npm run dev` menjalankan server dengan Nodemon dan LiveReload. Nodemon otomatis me-restart server saat file JavaScript berubah; LiveReload memantau file EJS di `views` dan me-refresh browser ketika template berubah. Gunakan `npm start` untuk menjalankan server tanpa fitur development tersebut.
+`npm run dev` menjalankan server dengan Nodemon yang otomatis me-restart server saat file JavaScript berubah. Gunakan `npm start` untuk menjalankan server biasa.
 
 Salin `.env.example` menjadi `.env`, lalu sesuaikan kredensial PostgreSQL lokal. Gunakan nama database `db_kasir` agar sesuai dengan perintah setup. File `.env` bersifat lokal, diabaikan oleh Git, dan jangan dibagikan karena dapat berisi password.
 
@@ -386,7 +391,7 @@ PORT=3000
 ## 9. Tahapan Pengerjaan
 
 1. Buat database dan tabel PostgreSQL.
-2. Setup Express, EJS, koneksi PostgreSQL (`db.js`, `.env` lokal dari `.env.example`), Nodemon, dan LiveReload untuk development.
+2. Setup Express, EJS, koneksi PostgreSQL (`db.js`, `.env` lokal dari `.env.example`), dan Nodemon untuk development.
 3. Buat partial `header.ejs` dan `footer.ejs`.
 4. Implementasikan CRUD produk (route + view).
 5. Buat halaman kasir dan proses transaksi dengan ACID.
