@@ -35,7 +35,7 @@
             <tbody class="divide-y divide-slate-100">
               <% t.detail.forEach((item) => { %>
                 <tr>
-                  <td class="px-5 py-2"><%= item.nama %></td>
+                  <td class="px-5 py-2"><%= item.nama_produk %></td>
                   <td class="px-5 py-2">Rp <%= Number(item.harga_satuan).toLocaleString('id-ID') %></td>
                   <td class="px-5 py-2"><%= item.jumlah %></td>
                   <td class="px-5 py-2 text-right">Rp <%= Number(item.subtotal).toLocaleString('id-ID') %></td>
