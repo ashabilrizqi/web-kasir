@@ -40,8 +40,7 @@ web-kasir/
     ├── kasir.ejs
     ├── riwayat.ejs
     ├── riwayat-stok.ejs
-    ├── produk/index.ejs
-    ├── produk/form.ejs
+    ├── produk.ejs
     └── partials/{header,footer}.ejs
 ```
 

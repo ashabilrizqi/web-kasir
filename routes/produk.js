@@ -48,7 +48,9 @@ router.get('/', async function (req, res) {
       notice = 'Produk berhasil dihapus. Detail transaksi lama tetap tersimpan.';
     }
 
-    res.render('produk/index', {
+    res.render('produk', {
+      title: 'Daftar Produk',
+      mode: 'list',
       produk: hasil.rows,
       notice: notice
     });
@@ -60,7 +62,8 @@ router.get('/', async function (req, res) {
 
 // Menampilkan form tambah produk
 router.get('/tambah', function (req, res) {
-  res.render('produk/form', {
+  res.render('produk', {
+    mode: 'form',
     title: 'Tambah Produk',
     action: '/produk',
     submitLabel: 'Simpan Produk',
@@ -82,7 +85,8 @@ router.post('/', async function (req, res) {
 
   // Jika ada kesalahan, tampilkan kembali form
   if (errors.length > 0) {
-    return res.status(400).render('produk/form', {
+    return res.status(400).render('produk', {
+      mode: 'form',
       title: 'Tambah Produk',
       action: '/produk',
       submitLabel: 'Simpan Produk',
@@ -168,7 +172,8 @@ router.get('/:id/edit', async function (req, res) {
     }
 
     // Menampilkan form ubah produk dengan data dari database
-    res.render('produk/form', {
+    res.render('produk', {
+      mode: 'form',
       title: 'Ubah Produk',
       action: '/produk/' + id,
       submitLabel: 'Simpan Perubahan',
@@ -197,7 +202,8 @@ router.post('/:id', async function (req, res) {
 
   // Jika data tidak valid, tampilkan kembali form
   if (errors.length > 0) {
-    return res.status(400).render('produk/form', {
+    return res.status(400).render('produk', {
+      mode: 'form',
       title: 'Ubah Produk',
       action: '/produk/' + id,
       submitLabel: 'Simpan Perubahan',

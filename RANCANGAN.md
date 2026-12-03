@@ -293,10 +293,10 @@ Urutan validasi dan penulisan transaksi:
 | POST | `/transaksi` | redirect ke `/?transaksi=berhasil` | Proses transaksi (ACID) |
 | GET | `/riwayat` | `riwayat.ejs` | Daftar seluruh transaksi |
 | GET | `/riwayat-stok` | `riwayat-stok.ejs` | Riwayat perubahan stok |
-| GET | `/produk` | `produk/index.ejs` | Daftar produk |
-| GET | `/produk/tambah` | `produk/form.ejs` | Form tambah produk |
+| GET | `/produk` | `produk.ejs` | Daftar produk |
+| GET | `/produk/tambah` | `produk.ejs` | Form tambah produk |
 | POST | `/produk` | redirect | Simpan produk baru |
-| GET | `/produk/:id/edit` | `produk/form.ejs` | Form ubah produk |
+| GET | `/produk/:id/edit` | `produk.ejs` | Form ubah produk |
 | POST | `/produk/:id` | redirect | Simpan perubahan produk |
 | POST | `/produk/:id/hapus` | redirect | Hapus produk secara permanen; detail transaksi tetap dipertahankan |
 
@@ -331,9 +331,7 @@ web-kasir/
     ├── kasir.ejs
     ├── riwayat.ejs
     ├── riwayat-stok.ejs   # Halaman riwayat stok
-    └── produk/
-        ├── index.ejs
-        └── form.ejs
+    └── produk.ejs            # Daftar produk dan form tambah/ubah
 ```
 
 ### Setup EJS di `server.js`
@@ -341,7 +339,7 @@ web-kasir/
 ```js
 app.set('view engine', 'ejs');
 app.use(express.urlencoded({ extended: true }));
-res.render('produk/index', { produk: rows });
+res.render('produk', { mode: 'list', produk: rows });
 ```
 
 ### Contoh pemakaian di view
