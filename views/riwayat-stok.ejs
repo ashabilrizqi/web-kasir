@@ -10,40 +10,48 @@
     <table class="w-full text-left text-sm">
       <thead class="bg-slate-50 text-slate-600">
         <tr>
-          <th scope="col" class="px-4 py-3">Tanggal</th>
-          <th scope="col" class="px-4 py-3">Produk</th>
-          <th scope="col" class="px-4 py-3">Jenis</th>
-          <th scope="col" class="px-4 py-3">Stok awal</th>
-          <th scope="col" class="px-4 py-3">Jumlah</th>
-          <th scope="col" class="px-4 py-3">Stok akhir</th>
+          <th class="px-4 py-3">Tanggal</th>
+          <th class="px-4 py-3">Produk</th>
+          <th class="px-4 py-3">Jenis</th>
+          <th class="px-4 py-3">Stok awal</th>
+          <th class="px-4 py-3">Jumlah</th>
+          <th class="px-4 py-3">Stok akhir</th>
         </tr>
       </thead>
       <tbody class="divide-y divide-slate-100">
         <% if (riwayat.length === 0) { %>
-          <tr>
-            <td colspan="6" class="px-4 py-8 text-center text-slate-500">
-              Belum ada riwayat perubahan stok.
-            </td>
-          </tr>
+        <tr>
+          <td colspan="6" class="px-4 py-8 text-center text-slate-500">
+            Belum ada riwayat perubahan stok.
+          </td>
+        </tr>
         <% } %>
-        <% riwayat.forEach((item) => { %>
-          <%
-            const jenisLabel = {
-              STOK_AWAL: 'Stok awal',
-              PENJUALAN: 'Penjualan',
-              STOK_MASUK: 'Stok masuk',
-              PENYESUAIAN: 'Penyesuaian stok',
-            }[item.jenis] || item.jenis;
+        <% for (const item of riwayat) { %>
+        <%
+            let jenisLabel = item.jenis;
+            if (item.jenis === 'STOK_AWAL') {
+              jenisLabel = 'Stok awal';
+            } else if (item.jenis === 'PENJUALAN') {
+              jenisLabel = 'Penjualan';
+            } else if (item.jenis === 'STOK_MASUK') {
+              jenisLabel = 'Stok masuk';
+            } else if (item.jenis === 'PENYESUAIAN') {
+              jenisLabel = 'Penyesuaian stok';
+            }
           %>
-          <tr>
-            <td class="whitespace-nowrap px-4 py-3"><%= new Date(item.tanggal).toLocaleString('id-ID') %></td>
-            <td class="px-4 py-3 font-medium"><%= item.nama_produk %></td>
-            <td class="px-4 py-3"><%= jenisLabel %></td>
-            <td class="px-4 py-3"><%= item.stok_awal %></td>
-            <td class="px-4 py-3"><%= item.jumlah %></td>
-            <td class="px-4 py-3"><%= item.stok_akhir %></td>
-          </tr>
-        <% }) %>
+        <tr>
+          <td class="whitespace-nowrap px-4 py-3">
+            <%= new Date(item.tanggal).toLocaleString('id-ID') %>
+          </td>
+          <td class="px-4 py-3 font-medium">
+            <%= item.nama_produk %>
+          </td>
+          <td class="px-4 py-3"><%= jenisLabel %></td>
+          <td class="px-4 py-3"><%= item.stok_awal %></td>
+          <td class="px-4 py-3"><%= item.jumlah %></td>
+          <td class="px-4 py-3"><%= item.stok_akhir %></td>
+        </tr>
+        <% } %>
       </tbody>
     </table>
   </div>

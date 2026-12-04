@@ -7,52 +7,71 @@
   </div>
 
   <% if (transaksi.length === 0) { %>
-    <div class="rounded-xl bg-white p-6 text-slate-600 shadow">
-      Belum ada transaksi.
-    </div>
+  <div class="rounded-xl bg-white p-6 text-slate-600 shadow">
+    Belum ada transaksi.
+  </div>
   <% } %>
 
-  <div class="space-y-4">
-    <% transaksi.forEach((t) => { %>
-      <article class="overflow-hidden rounded-xl bg-white shadow">
-        <div class="flex flex-wrap items-center gap-3 border-b border-slate-100 px-5 py-4">
-          <div>
-            <h2 class="font-semibold">Transaksi #<%= t.id %></h2>
-            <p class="mt-1 text-sm text-slate-500"><%= new Date(t.tanggal).toLocaleString('id-ID') %></p>
-          </div>
-        </div>
+  <% for (const t of transaksi) { %>
+  <article class="overflow-hidden rounded-xl bg-white shadow">
 
-        <div class="overflow-x-auto">
-          <table class="w-full text-left text-sm">
-            <thead class="bg-slate-50 text-slate-600">
-              <tr>
-                <th scope="col" class="px-5 py-2">Produk</th>
-                <th scope="col" class="px-5 py-2">Harga</th>
-                <th scope="col" class="px-5 py-2">Jumlah</th>
-                <th scope="col" class="px-5 py-2 text-right">Subtotal</th>
-              </tr>
-            </thead>
-            <tbody class="divide-y divide-slate-100">
-              <% t.detail.forEach((item) => { %>
-                <tr>
-                  <td class="px-5 py-2"><%= item.nama_produk %></td>
-                  <td class="px-5 py-2">Rp <%= Number(item.harga_satuan).toLocaleString('id-ID') %></td>
-                  <td class="px-5 py-2"><%= item.jumlah %></td>
-                  <td class="px-5 py-2 text-right">Rp <%= Number(item.subtotal).toLocaleString('id-ID') %></td>
-                </tr>
-              <% }) %>
-            </tbody>
-          </table>
-        </div>
+    <!-- Informasi transaksi -->
+    <div class="border-b border-slate-100 px-5 py-4">
+      <h2 class="font-semibold">Transaksi #<%= t.id %></h2>
+      <p class="mt-1 text-sm text-slate-500">
+        <%= new Date(t.tanggal).toLocaleString('id-ID') %>
+      </p>
+    </div>
 
-        <dl class="flex flex-wrap justify-end gap-x-6 gap-y-1 border-t border-slate-100 px-5 py-4 text-sm">
-          <div><dt class="inline text-slate-500">Total: </dt><dd class="inline font-semibold">Rp <%= Number(t.total).toLocaleString('id-ID') %></dd></div>
-          <div><dt class="inline text-slate-500">Bayar: </dt><dd class="inline">Rp <%= Number(t.bayar).toLocaleString('id-ID') %></dd></div>
-          <div><dt class="inline text-slate-500">Kembalian: </dt><dd class="inline">Rp <%= Number(t.kembalian).toLocaleString('id-ID') %></dd></div>
-        </dl>
-      </article>
-    <% }) %>
-  </div>
+    <!-- Daftar produk yang dibeli -->
+    <div class="overflow-x-auto">
+      <table class="w-full text-left text-sm">
+
+        <thead class="bg-slate-50 text-slate-600">
+          <tr>
+            <th class="px-5 py-2">Produk</th>
+            <th class="px-5 py-2">Harga</th>
+            <th class="px-5 py-2">Jumlah</th>
+            <th class="px-5 py-2 text-right">Subtotal</th>
+          </tr>
+        </thead>
+
+        <tbody class="divide-y divide-slate-100">
+          <% for (const item of t.detail) { %>
+          <tr>
+            <td class="px-5 py-2"><%= item.nama_produk %></td>
+            <td class="px-5 py-2">
+              Rp <%= Number(item.harga_satuan).toLocaleString('id-ID') %>
+            </td>
+            <td class="px-5 py-2"><%= item.jumlah %></td>
+            <td class="px-5 py-2 text-right">
+              Rp <%= Number(item.subtotal).toLocaleString('id-ID') %>
+            </td>
+          </tr>
+          <% } %>
+        </tbody>
+
+      </table>
+    </div>
+
+    <!-- Ringkasan pembayaran -->
+    <div class="flex flex-wrap justify-end gap-x-6 gap-y-1 border-t border-slate-100 px-5 py-4 text-sm">
+      <p>
+        <span class="text-slate-500">Total:</span>
+        <strong>Rp <%= Number(t.total).toLocaleString('id-ID') %></strong>
+      </p>
+      <p>
+        <span class="text-slate-500">Bayar:</span>
+        Rp <%= Number(t.bayar).toLocaleString('id-ID') %>
+      </p>
+      <p>
+        <span class="text-slate-500">Kembalian:</span>
+        Rp <%= Number(t.kembalian).toLocaleString('id-ID') %>
+      </p>
+    </div>
+  </article>
+  <% } %>
+
 </section>
 
 <%- include('partials/footer') %>

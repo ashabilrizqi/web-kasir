@@ -57,7 +57,9 @@ function parseCart(body) {
     const rawQuantity = quantities[rawId];
 
     // Memeriksa ID produk
-    const id = parseProductId(rawId);
+    const id = rawId.startsWith('produk_')
+      ? parseProductId(rawId.slice('produk_'.length))
+      : null;
 
     // Memastikan ID dan jumlah produk memiliki format yang benar
     if (id === null || typeof rawQuantity !== 'string' || !/^\d+$/.test(rawQuantity)) {

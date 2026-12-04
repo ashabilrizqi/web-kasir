@@ -9,27 +9,26 @@
   <% if (success) { %>
   <div role="status" class="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-emerald-800">
     Transaksi berhasil disimpan. Stok produk telah diperbarui.
-    <a href="/riwayat" class="ml-1 font-semibold underline">Lihat riwayat transaksi</a>
+    <a href="/riwayat-transaksi" class="ml-1 font-semibold underline">Lihat riwayat transaksi</a>
   </div>
   <% } %>
 
-  <% if (errors.length> 0) { %>
+  <% if (errors.length > 0) { %>
   <div role="alert" class="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-red-800">
     <p class="font-semibold">Transaksi belum dapat diproses:</p>
     <ul class="mt-2 list-inside list-disc">
-      <% errors.forEach((error)=> { %>
-      <li>
-        <%= error %>
-      </li>
-      <% }) %>
+      <% for (const error of errors) { %>
+      <li><%= error %></li>
+      <% } %>
     </ul>
   </div>
   <% } %>
 
-  <% if (produk.length===0) { %>
+  <% if (produk.length === 0) { %>
   <div class="rounded-xl bg-white p-6 text-slate-600 shadow">
-    Belum ada produk. <a href="/produk/tambah" class="font-medium text-sky-700 hover:underline">Tambahkan
-      produk</a> sebelum melakukan transaksi.
+    Belum ada produk.
+    <a href="/produk/tambah" class="font-medium text-sky-700 hover:underline">Tambahkan produk</a>
+    sebelum melakukan transaksi.
   </div>
   <% } else { %>
   <form action="/transaksi" method="POST" class="space-y-6">
@@ -37,32 +36,24 @@
       <table class="w-full text-left text-sm">
         <thead class="bg-slate-50 text-slate-600">
           <tr>
-            <th scope="col" class="px-4 py-3">Produk</th>
-            <th scope="col" class="px-4 py-3">Harga</th>
-            <th scope="col" class="px-4 py-3">Stok</th>
-            <th scope="col" class="px-4 py-3">Jumlah beli</th>
+            <th class="px-4 py-3">Produk</th>
+            <th class="px-4 py-3">Harga</th>
+            <th class="px-4 py-3">Stok</th>
+            <th class="px-4 py-3">Jumlah beli</th>
           </tr>
         </thead>
-
         <tbody class="divide-y divide-slate-100">
-          <% produk.forEach((p)=> { %>
+          <% for (const p of produk) { %>
           <tr>
-            <td class="px-4 py-3 font-medium">
-              <%= p.nama %>
-            </td>
-            <td class="px-4 py-3">Rp <%= Number(p.harga).toLocaleString('id-ID') %>
-            </td>
-            <td class="px-4 py-3">
-              <%= p.stok %>
-            </td>
+            <td class="px-4 py-3 font-medium"><%= p.nama %></td>
+            <td class="px-4 py-3">Rp <%= Number(p.harga).toLocaleString('id-ID') %></td>
+            <td class="px-4 py-3"><%= p.stok %></td>
             <td class="px-4 py-3">
               <label for="jumlah-<%= p.id %>" class="sr-only">Jumlah <%= p.nama %></label>
-              <input id="jumlah-<%= p.id %>" name="jumlah[<%= p.id %>]" type="number" min="0" step="1" value="<%= quantities[p.id] || 0 %>" <%=p.stok===0 ? 'disabled' : '' %> class="w-28
-                              rounded-lg border border-slate-300 px-3 py-2 focus:border-sky-500
-                              focus:outline-none">
+              <input id="jumlah-<%= p.id %>" name="jumlah[<%= p.id %>]" type="number" min="0" step="1" value="<%= quantities[p.id] || 0 %>" <%= p.stok === 0 ? 'disabled' : '' %> class="w-28 rounded-lg border border-slate-300 px-3 py-2 focus:border-sky-500 focus:outline-none">
             </td>
           </tr>
-          <% }) %>
+          <% } %>
         </tbody>
       </table>
     </div>
@@ -72,10 +63,7 @@
         <label for="bayar" class="mb-1 block text-sm font-medium">Uang bayar (Rp)</label>
         <input id="bayar" name="bayar" type="number" min="0" max="9999999999" step="1" required value="<%= bayar %>" class="w-full rounded-lg border border-slate-300 px-3 py-2 focus:border-sky-500 focus:outline-none">
       </div>
-
-      <button type="submit" <%=produk.every((p)=> p.stok === 0) ? 'disabled' : '' %> class="rounded-lg
-                      bg-sky-600 px-5 py-2.5 font-semibold text-white hover:bg-sky-700
-                      disabled:cursor-not-allowed disabled:bg-slate-400">
+      <button type="submit" <%= produk.every(function (p) { return p.stok === 0; }) ? 'disabled' : '' %> class="rounded-lg bg-sky-600 px-5 py-2.5 font-semibold text-white hover:bg-sky-700 disabled:cursor-not-allowed disabled:bg-slate-400">
         Proses Transaksi
       </button>
     </div>
