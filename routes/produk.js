@@ -96,15 +96,12 @@ router.post('/', async function (req, res) {
   }
 
   let client;
-  let transactionStarted = false;
-
   try {
     // Menghubungkan ke database
     client = await pool.connect();
 
     // Memulai transaksi database
     await client.query('BEGIN');
-    transactionStarted = true;
 
     // Menyimpan produk ke database
     const hasil = await client.query(
@@ -126,14 +123,13 @@ router.post('/', async function (req, res) {
 
     // Menyimpan semua perubahan
     await client.query('COMMIT');
-    transactionStarted = false;
 
     // Kembali ke halaman produk
     res.redirect('/produk');
 
   } catch (error) {
-    // Membatalkan transaksi jika sudah dimulai
-    if (transactionStarted) {
+    // Membatalkan transaksi
+    if (client) {
       try {
         await client.query('ROLLBACK');
       } catch (rollbackError) {
@@ -218,15 +214,12 @@ router.post('/:id', async function (req, res) {
   }
 
   let client;
-  let transactionStarted = false;
-
   try {
     // Menghubungkan ke database
     client = await pool.connect();
 
     // Memulai transaksi database
     await client.query('BEGIN');
-    transactionStarted = true;
 
     // Mengambil stok lama dan mengunci data produk
     const hasilStok = await client.query(
@@ -237,7 +230,6 @@ router.post('/:id', async function (req, res) {
     // Memeriksa apakah produk ditemukan
     if (hasilStok.rows.length === 0) {
       await client.query('ROLLBACK');
-      transactionStarted = false;
       return res.status(404).send('Produk tidak ditemukan.');
     }
 
@@ -273,17 +265,15 @@ router.post('/:id', async function (req, res) {
 
     // Menyimpan semua perubahan
     await client.query('COMMIT');
-    transactionStarted = false;
 
     // Kembali ke halaman produk
     res.redirect('/produk');
 
   } catch (error) {
-    // Membatalkan transaksi jika sudah dimulai
-    if (transactionStarted) {
+    // Membatalkan transaksi
+    if (client) {
       try {
         await client.query('ROLLBACK');
-        transactionStarted = false;
       } catch (rollbackError) {
         console.error('Gagal membatalkan perubahan produk:', rollbackError);
       }
