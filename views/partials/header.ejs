@@ -1,20 +1,22 @@
 <!DOCTYPE html>
 <html lang="id">
+
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title><%= typeof title !== 'undefined' ? title : 'Web Kasir' %></title>
   <script src="https://cdn.tailwindcss.com"></script>
 </head>
+
 <body class="min-h-screen bg-slate-100 text-slate-800">
   <header class="bg-slate-900 text-white shadow">
     <nav class="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-4 py-4">
       <a href="/" class="text-xl font-bold">Web Kasir</a>
       <div class="flex flex-wrap gap-4 text-sm font-medium">
-        <a href="/" class="hover:text-sky-300">Kasir</a>
-        <a href="/produk" class="hover:text-sky-300">Produk</a>
-        <a href="/riwayat-transaksi" class="hover:text-sky-300">Riwayat Transaksi</a>
-        <a href="/riwayat-stok" class="hover:text-sky-300">Riwayat Stok</a>
+        <a href="/" class="<%= currentPath === '/' ? 'text-sky-300 font-bold' : 'hover:text-sky-300' %>" <%= currentPath === '/' ? 'aria-current="page"' : '' %>>Kasir</a>
+        <a href="/produk" class="<%= currentPath.startsWith('/produk') ? 'text-sky-300 font-bold' : 'hover:text-sky-300' %>" <%= currentPath.startsWith('/produk') ? 'aria-current="page"' : '' %>>Produk</a>
+        <a href="/riwayat-transaksi" class="<%= currentPath === '/riwayat-transaksi' ? 'text-sky-300 font-bold' : 'hover:text-sky-300' %>" <%= currentPath === '/riwayat-transaksi' ? 'aria-current="page"' : '' %>>Riwayat Transaksi</a>
+        <a href="/riwayat-stok" class="<%= currentPath === '/riwayat-stok' ? 'text-sky-300 font-bold' : 'hover:text-sky-300' %>" <%= currentPath === '/riwayat-stok' ? 'aria-current="page"' : '' %>>Riwayat Stok</a>
       </div>
     </nav>
   </header>
