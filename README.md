@@ -30,8 +30,6 @@ web-kasir/
 │   ├── kasir.js       # Halaman kasir dan checkout
 │   ├── produk.js      # CRUD produk dan pencatatan stok
 │   └── riwayat.js     # Riwayat transaksi dan riwayat stok
-├── utils/
-│   └── parseProductId.js
 ├── .env               # Local config (DATABASE_URL, PORT) — **jangan commit**
 ├── .env.example       # Template config
 ├── .gitignore         # node_modules, .env

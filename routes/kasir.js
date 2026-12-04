@@ -1,8 +1,14 @@
 const express = require('express');
 const pool = require('../db');
-const parseProductId = require('../utils/parseProductId');
 
 const router = express.Router();
+
+function parseProductId(value) {
+  if (!/^[1-9]\d*$/.test(value)) return null;
+
+  const id = Number(value);
+  return Number.isSafeInteger(id) ? id : null;
+}
 
 // Membuat jenis error khusus untuk proses checkout
 class CheckoutError extends Error { }

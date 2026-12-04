@@ -317,8 +317,6 @@ web-kasir/
 │   ├── kasir.js            # Halaman kasir dan proses checkout
 │   ├── produk.js           # CRUD produk dan pencatatan perubahan stok
 │   └── riwayat.js          # Riwayat transaksi dan stok
-├── utils/
-│   └── parseProductId.js   # Validasi ID produk
 ├── .env                   # Konfigurasi lokal DATABASE_URL dan PORT (jangan dibagikan)
 ├── .env.example           # Contoh konfigurasi yang aman untuk disalin
 ├── .gitignore             # Mengabaikan .env dan node_modules dari Git
