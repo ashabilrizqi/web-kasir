@@ -93,12 +93,12 @@
           </td>
           <td class="px-4 py-3"><%= p.stok %></td>
           <td class="px-4 py-3">
-            <div class="flex flex-wrap gap-3">
-              <a href="/produk/<%= p.id %>/edit" class="font-medium text-sky-700 hover:underline">
+            <div class="flex flex-wrap gap-2">
+              <a href="/produk/<%= p.id %>/edit" class="rounded-md bg-yellow-400 px-3 py-2 text-sm font-semibold text-black hover:bg-yellow-500">
                 Ubah
               </a>
               <form action="/produk/<%= p.id %>/hapus" method="POST" onsubmit="return confirm('Hapus produk secara permanen? Nama dan harga pada riwayat transaksi akan tetap tersimpan.')">
-                <button type="submit" class="font-medium text-red-700 hover:underline">
+                <button type="submit" class="rounded-md bg-red-600 px-3 py-2 text-sm font-semibold text-white hover:bg-red-700">
                   Hapus
                 </button>
               </form>
