@@ -52,6 +52,10 @@ router.get('/', async function (req, res) {
 
     if (req.query.hapus === '1') {
       notice = 'Produk berhasil dihapus. Detail transaksi lama tetap tersimpan.';
+    } else if (req.query.tambah === '1') {
+      notice = 'Produk berhasil ditambahkan.';
+    } else if (req.query.ubah === '1') {
+      notice = 'Produk berhasil diubah.';
     }
 
     res.render('produk', {
@@ -131,7 +135,7 @@ router.post('/', async function (req, res) {
     await client.query('COMMIT');
 
     // Kembali ke halaman produk
-    res.redirect('/produk');
+    res.redirect('/produk?tambah=1');
 
   } catch (error) {
     // Membatalkan transaksi
@@ -273,7 +277,7 @@ router.post('/:id', async function (req, res) {
     await client.query('COMMIT');
 
     // Kembali ke halaman produk
-    res.redirect('/produk');
+    res.redirect('/produk?ubah=1');
 
   } catch (error) {
     // Membatalkan transaksi

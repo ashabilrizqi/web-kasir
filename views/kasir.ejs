@@ -50,7 +50,7 @@
             <td class="px-4 py-3"><%= p.stok %></td>
             <td class="px-4 py-3">
               <label for="jumlah-<%= p.id %>" class="sr-only">Jumlah <%= p.nama %></label>
-              <input id="jumlah-<%= p.id %>" name="jumlah[<%= p.id %>]" type="number" min="0" step="1" value="<%= quantities[p.id] || 0 %>" <%= p.stok === 0 ? 'disabled' : '' %> class="w-28 rounded-lg border border-slate-300 px-3 py-2 focus:border-sky-500 focus:outline-none">
+              <input id="jumlah-<%= p.id %>" name="jumlah[produk_<%= p.id %>]" type="number" min="0" step="1" value="<%= quantities['produk_' + p.id] || 0 %>" <%= p.stok === 0 ? 'disabled' : '' %> class="w-28 rounded-lg border border-slate-300 px-3 py-2 focus:border-sky-500 focus:outline-none">
             </td>
           </tr>
           <% } %>
