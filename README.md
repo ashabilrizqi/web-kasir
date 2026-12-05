@@ -36,7 +36,7 @@ web-kasir/
 ├── package.json
 └── views/
     ├── kasir.ejs
-    ├── riwayat.ejs
+    ├── riwayat-transaksi.ejs
     ├── riwayat-stok.ejs
     ├── produk.ejs
     └── partials/{header,footer}.ejs
@@ -74,7 +74,7 @@ Buka: **http://localhost:3000**
 |--------|-----|--------|
 | GET | `/` | Halaman kasir |
 | POST | `/transaksi` | Proses checkout (ACID) |
-| GET | `/riwayat` | Riwayat transaksi |
+| GET | `/riwayat-transaksi` | Riwayat transaksi |
 | GET | `/riwayat-stok` | Riwayat perubahan stok |
 | GET | `/produk` | Daftar produk |
 | GET | `/produk/tambah` | Form tambah produk |

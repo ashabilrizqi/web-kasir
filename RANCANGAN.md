@@ -291,7 +291,7 @@ Urutan validasi dan penulisan transaksi:
 |--------|-----|----------|--------|
 | GET | `/` | `kasir.ejs` | Form kasir; menampilkan konfirmasi jika `?transaksi=berhasil` |
 | POST | `/transaksi` | redirect ke `/?transaksi=berhasil` | Proses transaksi (ACID) |
-| GET | `/riwayat` | `riwayat.ejs` | Daftar seluruh transaksi |
+| GET | `/riwayat-transaksi` | `riwayat-transaksi.ejs` | Daftar seluruh transaksi |
 | GET | `/riwayat-stok` | `riwayat-stok.ejs` | Riwayat perubahan stok |
 | GET | `/produk` | `produk.ejs` | Daftar produk |
 | GET | `/produk/tambah` | `produk.ejs` | Form tambah produk |
@@ -327,7 +327,7 @@ web-kasir/
     │   ├── header.ejs     # <head>, Tailwind CDN, navbar
     │   └── footer.ejs
     ├── kasir.ejs
-    ├── riwayat.ejs
+    ├── riwayat-transaksi.ejs
     ├── riwayat-stok.ejs   # Halaman riwayat stok
     └── produk.ejs            # Daftar produk dan form tambah/ubah
 ```
