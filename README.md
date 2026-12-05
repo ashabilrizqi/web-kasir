@@ -6,6 +6,7 @@ Aplikasi Point of Sale (POS) sederhana berbasis **Express + EJS + PostgreSQL**. 
 - **Manajemen Produk** — Tambah, ubah, hapus, lihat daftar (CRUD)
 - **Transaksi Kasir** — Pilih produk, input jumlah & uang bayar, hitung total & kembalian otomatis
 - **Riwayat Transaksi** — Lihat seluruh transaksi beserta detail item
+- **Riwayat Stok** — Lihat perubahan stok awal, penjualan, stok masuk, dan penyesuaian
 - **Validasi ACID** — Transaksi database dengan `BEGIN/COMMIT/ROLLBACK`, lock `FOR UPDATE` mencegah race condition stok
 
 ## Stack
@@ -17,23 +18,27 @@ Aplikasi Point of Sale (POS) sederhana berbasis **Express + EJS + PostgreSQL**. 
 | Database | PostgreSQL (driver `pg`) |
 | Styling | Tailwind CSS (CDN) |
 | Env Config | dotenv |
-| Dev Tools | Nodemon, LiveReload |
+| Dev Tools | Nodemon |
 
 ## Struktur Proyek
 ```
 web-kasir/
-├── server.js          # Entry point: routes, controllers, business logic
+├── server.js          # Entry point: konfigurasi Express dan pemasangan router
 ├── db.js              # PostgreSQL connection pool
-├── schema.sql         # DDL: produk, transaksi, detail_transaksi
+├── schema.sql         # DDL: produk, transaksi, detail_transaksi, riwayat_stok
+├── routes/
+│   ├── kasir.js       # Halaman kasir dan checkout
+│   ├── produk.js      # CRUD produk dan pencatatan stok
+│   └── riwayat.js     # Riwayat transaksi dan riwayat stok
 ├── .env               # Local config (DATABASE_URL, PORT) — **jangan commit**
 ├── .env.example       # Template config
 ├── .gitignore         # node_modules, .env
 ├── package.json
 └── views/
     ├── kasir.ejs
-    ├── riwayat.ejs
-    ├── produk/index.ejs
-    ├── produk/form.ejs
+    ├── riwayat-transaksi.ejs
+    ├── riwayat-stok.ejs
+    ├── produk.ejs
     └── partials/{header,footer}.ejs
 ```
 
@@ -45,8 +50,8 @@ web-kasir/
 
 ### 2. Setup Database
 ```bash
-createdb db_kasir
-psql -d db_kasir -f schema.sql
+createdb -U postgres db_kasir
+psql -U postgres -d db_kasir -f schema.sql
 ```
 
 ### 3. Konfigurasi Environment
@@ -58,7 +63,7 @@ cp .env.example .env
 ### 4. Install & Jalankan
 ```bash
 npm install
-npm run dev      # development: auto-restart + auto-refresh browser
+npm run dev      # development: auto-restart server saat file JavaScript berubah
 npm start        # production
 ```
 
@@ -69,7 +74,8 @@ Buka: **http://localhost:3000**
 |--------|-----|--------|
 | GET | `/` | Halaman kasir |
 | POST | `/transaksi` | Proses checkout (ACID) |
-| GET | `/riwayat` | Riwayat transaksi |
+| GET | `/riwayat-transaksi` | Riwayat transaksi |
+| GET | `/riwayat-stok` | Riwayat perubahan stok |
 | GET | `/produk` | Daftar produk |
 | GET | `/produk/tambah` | Form tambah produk |
 | POST | `/produk` | Simpan produk baru |
